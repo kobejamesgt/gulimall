@@ -1,0 +1,66 @@
+kind: Deployment
+apiVersion: apps/v1
+metadata:
+  name: gulimall-cart
+  namespace: gulimall
+  labels:
+    app: gulimall-cart
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: gulimall-cart
+  template:
+    metadata:
+      labels:
+        app: gulimall-cart
+    spec: # pod 的配置
+      containers:
+        - name: gulimall-cart
+          image: $REGISTRY/$DOCKERHUB_NAMESPACE/$PROJECT_NAME:latest # 镜像地址
+          ports:
+            - containerPort: 8080
+              protocol: TCP
+          resources: # 资源额度与请求
+            limits:
+              cpu: 1000m
+              memory: 1000Mi
+            requests:
+              cpu: 10m
+              memory: 10Mi
+          terminationMessagePath: /dev/termination-log
+          terminationMessagePolicy: File
+          imagePullPolicy: IfNotPresent
+      restartPolicy: Always
+      terminationGracePeriodSeconds: 30
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: # 滚动更新策略
+      maxUnavailable: 25% # 更新时最多有 25% 副本不可用
+      maxSurge: 25% # 更新时最多额外创建 25% 新 Pod
+  revisionHistoryLimit: 10 # 保存 10 个历史版本，方便回滚
+  progressDeadlineSeconds: 600
+  
+---
+# 创建一个 Kubernetes Service
+kind: Service
+apiVersion: v1
+metadata:
+  name: gulimall-cart
+  namespace: gulimall
+  labels:
+    app: gulimall-cart
+spec:
+  ports: # 外网请求 → NodeIP:31001 → Service → Pod:8080
+    - name: http
+      protocol: TCP
+      port: 8080
+      targetPort: 8080
+      nodePort: 31001
+  selector:
+    app: gulimall-cart
+  type: NodePort
+  sessionAffinity: None
+
+# Deployment 保证 Pod 始终有 1 个运行
+# Service 用 NodePort 暴露它
